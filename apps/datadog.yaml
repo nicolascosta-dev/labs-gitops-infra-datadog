@@ -1,51 +1,91 @@
-kind: "DatadogAgent"
-apiVersion: "datadoghq.com/v2alpha1"
+# Documentação Datadog Operator
+## https://github.com/DataDog/datadog-operator/tree/main/examples/datadogagent
+## https://github.com/DataDog/datadog-operator/blob/main/docs/configuration.v2alpha1.md
+
+apiVersion: datadoghq.com/v2alpha1
+kind: DatadogAgent
 metadata:
-  name: "datadog"
+  name: datadoghq
+  namespace: datadog
 spec:
-  global:
-    clusterName: "labs-gitops"
-    site: "datadoghq.com"
-    credentials:
-      apiSecret:
-        secretName: "datadog-secret"
-        keyName: "api-key"
-    registry: "public.ecr.aws/datadog"
-    tags:
-      - "env:lab"
-      - "labs:gitops"
   features:
-    clusterChecks:
-      enabled: true
-    orchestratorExplorer:
-      enabled: true
     apm:
-      instrumentation:
-        enabled: true
-        targets:
-          - name: "default-target"
-            ddTraceVersions:
-              java: "1"
-              python: "4"
-              js: "5"
-              php: "1"
-              dotnet: "3"
-              ruby: "2"
+      enabled: true
+      # instrumentation:
+      #   enabled: true
+      #   disabledNamespaces:
+      #     - "kubelet"
+      #     - "kube-system"
+      #     - "default"
+      #   targets:
+      #     - name: "default-target"
+      #       ddTraceVersions:
+      #         js: "5.71.0"
+      #       ddTraceConfigs:
+      #         - name: DD_RUNTIME_METRICS_ENABLED
+      #           value: "true"
+      #         - name: DD_LOGS_INJECTION
+      #           value: "true"
+      #         - name: DD_SERVICE
+      #           valueFrom:
+      #             fieldRef:
+      #               fieldPath: metadata.labels['app']
+      unixDomainSocketConfig:
+        path: /var/run/datadog/apm.socket
     logCollection:
       enabled: true
       containerCollectAll: true
-    otelCollector:
-      enabled: true
-      ports:
-        - containerPort: 4317
-          hostPort: 4317
-          name: "otel-grpc"
-        - containerPort: 4318
-          hostPort: 4318
-          name: "otel-http"
-    usm:
+    eventCollection:
+      collectKubernetesEvents: true
+    liveContainerCollection:
       enabled: true
     npm:
       enabled: true
-    liveProcessCollection:
+    externalMetricsServer:
       enabled: true
+      useDatadogMetrics: false
+    orchestratorExplorer:
+      enabled: true
+    admissionController:
+      enabled: true
+    # dogstatd:
+    #   hostPortConfig:
+    #     enabled: true
+    #     hostport: 8125
+    #   nonLocalTraffic: true
+    otlp: 
+      receiver:
+        protocols:
+          http: 
+            enabled: true
+            endpoint: 0.0.0.0:4318
+          grpc:
+            enabled: true
+            endpoint: 0.0.0.0:4317
+    remoteConfiguration:
+      enabled: true
+    clusterChecks:
+      enabled: true
+  global:
+    clusterName: labs-gitops
+    logLevel: WARN
+    site: datadoghq.com
+    credentials:
+      apiSecret:
+        secretName: datadog-secret
+        keyName: api-key
+      # appSecret:
+      #   secretName: datadog-secret
+      #   keyName: app-key
+    tags:
+      - "env:lab"
+  override:
+    ClusterAgent:
+      image:
+        name: public.ecr.aws/datadog/cluster-agent:latest
+    nodeAgent:
+      hostNetwork: true
+      env:
+        - name: DD_KUBELET_TLS_VERIFY
+          value: "false"
+    agent:
